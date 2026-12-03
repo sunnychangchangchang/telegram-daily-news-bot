@@ -12,6 +12,7 @@ A scheduled Telegram bot that delivers daily market briefings to a channel. Powe
 - Pulls upcoming high-impact USD economic events (next 72 hours) from ForexFactory
 - Two editions per day: morning and evening
 - Available in **Chinese** (`main.py`) and **English** (`main_en.py`)
+- **Agent mode (prototype)**: Claude decides which news tools to call, with a call budget, link verification, fallback to the fixed pipeline, and per-turn trace logs (`agent.py`)
 
 ## Output Example
 
@@ -114,13 +115,57 @@ python3 main.py
 python3 main_en.py
 ```
 
+## Agent Mode (Prototype)
+
+The scheduled bot runs a **fixed pipeline**: the code decides which feeds to read, and Claude only writes the summary. `agent.py` is a prototype where **Claude decides how to gather the news** by calling tools, then writes the briefing in the same format.
+
+| | Fixed pipeline (`main.py`) | Agent mode (`agent.py`) |
+|---|---|---|
+| Who decides what to read | The code (fixed RSS list) | Claude, via tool calls |
+| Flexibility | Same steps every run | Can dig deeper into a story or search a gap |
+| Predictability / cost | High / fixed | Lower / varies with tool calls, so it needs guardrails |
+
+### Tools available to the agent
+
+| Tool | What it does |
+|------|-------------|
+| `get_topic_headlines(topic)` | Recent, de-duplicated headlines for `macro`, `trump`, `markets` or `ai` (reuses the fixed pipeline's RSS fetch and filters) |
+| `search_news(query)` | Google News search (last 24h) for a specific keyword or event |
+| `read_article(url)` | Reads an article's text, only for URLs a tool has already returned |
+| `get_economic_calendar()` | Upcoming high-impact USD events (next 72h) |
+
+### Guardrails
+
+1. **Call budget**: at most 8 tool calls per run (`--max-tool-calls`). Calls beyond the budget are refused and the model is told to write the briefing; if it keeps calling tools, the run is abandoned.
+2. **Link verification**: every URL in the final briefing must have been returned by a tool. A briefing with an invented or edited link, or with no links at all, is discarded.
+3. **Fallback**: any failure (budget, failed link check, API error, too many turns) falls back to the fixed pipeline, so a briefing is always delivered.
+4. **Trace logging**: every model turn (stop reason, token usage) and tool call (input, result summary, latency) is written to `traces/agent_<run>.jsonl`.
+
+### Run it
+
+```bash
+# Print the briefing instead of sending it
+python3 agent.py --lang en --dry-run
+
+# Chinese edition, send to the Telegram channel
+python3 agent.py --lang zh
+
+# Offline tests (no API key or network needed)
+python3 -m unittest discover tests
+```
+
+On GitHub: **Actions → Agent Briefing (prototype) → Run workflow** (dry run by default). The trace log is uploaded as the `agent-trace` artifact. The scheduled workflow (`bot.yml`) still runs the fixed pipeline.
+
 ## File Structure
 
 | File | Description |
 |------|-------------|
 | `main.py` | Chinese edition |
 | `main_en.py` | English edition |
+| `agent.py` | Agent mode (prototype): tool calling with guardrails |
+| `tests/test_agent.py` | Offline tests for the agent guardrails |
 | `.github/workflows/bot.yml` | GitHub Actions scheduled workflow |
+| `.github/workflows/agent.yml` | Manual workflow for agent mode (dry run by default) |
 | `setup.sh` | Local cron job setup (Mac) |
 | `requirements.txt` | Python dependencies |
 | `.env.example` | Environment variable template |

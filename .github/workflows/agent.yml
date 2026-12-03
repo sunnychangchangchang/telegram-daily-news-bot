@@ -1,0 +1,53 @@
+name: Agent Briefing (prototype)
+
+# Manual only — the scheduled briefing still runs the fixed pipeline (bot.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      lang:
+        description: "Edition language"
+        type: choice
+        options: [zh, en]
+        default: zh
+      dry_run:
+        description: "Print the briefing instead of sending it to Telegram"
+        type: boolean
+        default: true
+
+jobs:
+  agent-briefing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run offline tests
+        run: python -m unittest discover tests
+
+      - name: Run agent
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python agent.py --lang ${{ inputs.lang }} --dry-run
+          else
+            python agent.py --lang ${{ inputs.lang }}
+          fi
+
+      - name: Upload trace log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-trace
+          path: traces/
+          if-no-files-found: ignore
