@@ -328,12 +328,15 @@ def run_agent(bot, client, lang: str, edition: str, date_str: str, tracer: Trace
     calls = blocked = 0
 
     for turn in range(1, max_turns + 1):
-        resp = client.messages.create(model=bot.MODEL, max_tokens=2048, system=system,
+        resp = client.messages.create(model=bot.MODEL, max_tokens=8192, system=system,
                                       tools=TOOLS, messages=messages)
         usage = getattr(resp, "usage", None)
         tracer.log(event="model_turn", turn=turn, stop_reason=resp.stop_reason,
                    input_tokens=getattr(usage, "input_tokens", None),
                    output_tokens=getattr(usage, "output_tokens", None))
+
+        if resp.stop_reason == "refusal":
+            raise AgentError("model refused the request")
 
         tool_uses = [b for b in resp.content if b.type == "tool_use"]
         if resp.stop_reason != "tool_use" or not tool_uses:

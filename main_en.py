@@ -18,7 +18,7 @@ TELEGRAM_CHANNEL_ID = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 
 CLIENT = Anthropic(api_key=ANTHROPIC_API_KEY)
-MODEL = "claude-sonnet-4-20250514"
+MODEL = "claude-sonnet-5-5"
 ET = ZoneInfo("America/New_York")
 
 RSS_FEEDS = {
@@ -360,11 +360,15 @@ Rules:
 
     response = CLIENT.messages.create(
         model=MODEL,
-        max_tokens=2048,
+        max_tokens=8192,  # Sonnet 5.5 thinks by default; leave room for thinking + briefing
         messages=[{"role": "user", "content": prompt}],
     )
 
-    return escape_mdv2(response.content[0].text.strip())
+    # The response can start with a thinking block, so join only the text blocks.
+    text = "".join(b.text for b in response.content if b.type == "text").strip()
+    if not text:
+        raise RuntimeError(f"Claude returned no text (stop_reason={response.stop_reason})")
+    return escape_mdv2(text)
 
 
 # ── Telegram ──────────────────────────────────────────────────────────────────

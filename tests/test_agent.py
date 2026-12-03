@@ -127,6 +127,17 @@ class AgentTests(unittest.TestCase):
             messages = NS(create=lambda **kw: (_ for _ in ()).throw(RuntimeError("API down")))
         self.assertEqual(self.run_agent(Broken()), "fixed_pipeline")
 
+    def test_thinking_block_before_text_is_ignored(self):
+        client = FakeClient([
+            resp("tool_use", tool_use("t1", "get_topic_headlines", {"topic": "macro"})),
+            resp("end_turn", NS(type="thinking", thinking="..."),
+                 text(f"▸ [Reuters: Fed holds]({URL_MACRO})")),
+        ])
+        self.assertEqual(self.run_agent(client), "agent")
+
+    def test_refusal_triggers_fallback(self):
+        self.assertEqual(self.run_agent(FakeClient([resp("refusal")])), "fixed_pipeline")
+
     def test_read_article_rejects_unseen_url(self):
         box = agent.Toolbox(make_bot())
         self.assertIn("error", box.read_article("https://evil.example/page"))
