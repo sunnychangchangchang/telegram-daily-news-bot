@@ -153,5 +153,28 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(cited), 2)
 
 
+class FormattingTests(unittest.TestCase):
+    """Telegram MarkdownV2 escaping in the real bot modules."""
+
+    def test_model_escaped_text_is_not_escaped_twice(self):
+        import main, main_en
+        raw = "Unemployment 4\\.1%  \\| [Wall St\\.: title](https://x.example/a?b=1) *$NVDA*"
+        for m in (main, main_en):
+            out = m.escape_mdv2(raw)
+            self.assertNotIn("\\\\", out)                 # no double backslash
+            self.assertIn("4\\.1%", out)
+            self.assertIn("(https://x.example/a?b=1)", out)   # URL untouched
+
+    def test_calendar_event_names_in_new_forexfactory_style(self):
+        import main
+        self.assertEqual(main._zh_event_name("Average Hourly Earnings m/m"), "平均時薪 月增率")
+        self.assertEqual(main._zh_event_name("Non-Farm Employment Change"), "非農就業人數")
+        self.assertEqual(main._zh_event_name("Unknown Event"), "")
+
+    def test_dry_run_preview_hides_urls_and_backslashes(self):
+        shown = agent.preview("▸ [CNBC：標題](https://cnbc.example/x) 4\\.1%")
+        self.assertEqual(shown, "▸ CNBC：標題 4.1%")
+
+
 if __name__ == "__main__":
     unittest.main()

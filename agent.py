@@ -240,7 +240,8 @@ Watchlist: sector name · sector name　$TICKER1  $TICKER2  $TICKER3
 
 Rules:
 - Watchlist: 1-2 sector names, then 2-3 most directly related US tickers.
-- If a topic has no articles, write (No recent news) and omit the watchlist line."""
+- If a topic has no articles, write (No recent news) and omit the watchlist line.
+- Do not add backslashes to escape any characters; escaping is handled automatically."""
 
 FORMAT_ZH = """### 格式規範（Telegram MarkdownV2）：
 - 粗體用單星號：*文字*（例如：*總體經濟與聯準會*、*$NVDA*）
@@ -269,7 +270,8 @@ FORMAT_ZH = """### 格式規範（Telegram MarkdownV2）：
 規則：
 - 板塊關注：先寫1-2個中文板塊名稱，再列2-3個最直接相關的美股代號（加粗）。
 - 若某主題無文章，在該區塊寫（暫無相關新聞），板塊關注那行省略。
-- 所有內容一律使用繁體中文，股票代號保留英文。"""
+- 所有內容一律使用繁體中文，股票代號保留英文。
+- 不要自己加反斜線（\\）跳脫任何符號，系統會自動處理。"""
 
 SYSTEM_EN = """You are a financial news analyst agent preparing the {edition_icon} Telegram market briefing for {date_str} ET.
 
@@ -379,9 +381,15 @@ def verify_links(text: str, allowed: set[str]) -> tuple[set[str], list[str]]:
 
 # ── Delivery ──────────────────────────────────────────────────────────────────
 
+def preview(msg: str) -> str:
+    """How the message reads in Telegram: link titles only, no escape backslashes."""
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1", msg)
+    return re.sub(r"\\(.)", r"\1", text)
+
+
 def print_message(msg: str) -> None:
     print("=" * 60)
-    print(msg)
+    print(preview(msg))
     print("=" * 60)
 
 

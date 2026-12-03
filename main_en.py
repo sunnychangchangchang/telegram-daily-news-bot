@@ -73,6 +73,7 @@ def strip_html(text: str) -> str:
 
 
 _MDV2_ESCAPE = re.compile(r'([_*\[\]()~`>#+=|{}.!-])')
+_MDV2_UNESCAPE = re.compile(r'\\([_*\[\]()~`>#+=|{}.!\\-])')
 _MDV2_KEEP   = re.compile(r'(\*[^*\n]+\*|\[[^\]\n]+\]\(https?://[^)\n]+\))')
 
 
@@ -83,6 +84,9 @@ def escape_mdv2(text: str) -> str:
     - Bold *inner*: special chars inside also escaped (Telegram requires this)
     - Link [text](url): link text escaped, URL left as-is
     """
+    # The model sometimes escapes characters itself (e.g. "4\.1%"). Undo that
+    # first, otherwise the text is escaped twice and backslashes show up.
+    text = _MDV2_UNESCAPE.sub(r"\1", text)
     # Normalise **double-asterisk bold** → *single*
     text = re.sub(r'\*\*([^*\n]+)\*\*', r'*\1*', text)
     parts = _MDV2_KEEP.split(text)
@@ -353,6 +357,7 @@ Watchlist: sector name · sector name　$TICKER1  $TICKER2  $TICKER3
 ---
 Rules:
 - Only use URLs provided above — never fabricate links.
+- Do not add backslashes to escape any characters; escaping is handled automatically.
 - Watchlist: 1-2 sector names, then 2-3 most directly related US tickers.
 - If a topic has no articles, write (No recent news) and omit the watchlist line.
 - Output the message only — no extra commentary.

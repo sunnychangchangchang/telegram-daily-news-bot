@@ -148,6 +148,31 @@ _EVENT_NAMES: dict[str, str] = {
     "30-Year Bond Auction": "30 年期公債標售",
 }
 
+_EVENT_ALIASES: dict[str, str] = {
+    "Non-Farm Employment Change": "非農就業人數",
+    "Unemployment Claims": "初領失業救濟金",
+    "JOLTS Job Openings": "職位空缺數",
+    "Federal Funds Rate": "聯準會利率決議",
+    "Advance GDP q/q": "GDP 季增率（初估）",
+    "Prelim GDP q/q": "GDP 季增率（二次修正）",
+    "Final GDP q/q": "GDP 季增率（終值）",
+    "Prelim UoM Consumer Sentiment": "密大消費者信心（初估）",
+    "Revised UoM Consumer Sentiment": "密大消費者信心（終值）",
+}
+
+
+def _zh_event_name(en_name: str) -> str:
+    """Chinese name for a ForexFactory event, tolerant of its naming styles
+    ("Average Hourly Earnings m/m" vs "Average Hourly Earnings (MoM)")."""
+    if en_name in _EVENT_NAMES:
+        return _EVENT_NAMES[en_name]
+    if en_name in _EVENT_ALIASES:
+        return _EVENT_ALIASES[en_name]
+    normalized = (en_name.replace(" m/m", " (MoM)").replace(" y/y", " (YoY)")
+                  .replace(" q/q", " (QoQ)").replace("Non-Farm", "Nonfarm"))
+    return _EVENT_NAMES.get(normalized, "")
+
+
 _WEEKDAY_ZH = ["一", "二", "三", "四", "五", "六", "日"]
 
 
@@ -160,6 +185,7 @@ def strip_html(text: str) -> str:
 
 
 _MDV2_ESCAPE = re.compile(r'([_*\[\]()~`>#+=|{}.!-])')
+_MDV2_UNESCAPE = re.compile(r'\\([_*\[\]()~`>#+=|{}.!\\-])')
 _MDV2_KEEP   = re.compile(r'(\*[^*\n]+\*|\[[^\]\n]+\]\(https?://[^)\n]+\))')
 
 
@@ -170,6 +196,9 @@ def escape_mdv2(text: str) -> str:
     - Bold *inner*: special chars inside also escaped (Telegram still requires this)
     - Link [text](url): link text escaped, URL left as-is
     """
+    # The model sometimes escapes characters itself (e.g. "4\.1%"). Undo that
+    # first, otherwise the text is escaped twice and backslashes show up.
+    text = _MDV2_UNESCAPE.sub(r"\1", text)
     # Normalise **double-asterisk bold** → *single*
     text = re.sub(r'\*\*([^*\n]+)\*\*', r'*\1*', text)
     parts = _MDV2_KEEP.split(text)
@@ -372,7 +401,7 @@ def format_calendar_section(events: list[dict]) -> str:
         time_part = _esc(dt.strftime("%H:%M"))
 
         en_name = e.get("title", "")
-        zh_name = _EVENT_NAMES.get(en_name, "")
+        zh_name = _zh_event_name(en_name)
         if zh_name:
             name_line = f"  {_esc(zh_name)}（{_esc(en_name)}）"
         else:
@@ -446,6 +475,7 @@ AI 與科技：
 ---
 重要規則：
 - 超連結只能使用提供的原始連結，不得自行編造網址。
+- 不要自己加反斜線（\\）跳脫任何符號，系統會自動處理。
 - 板塊關注：先寫1-2個中文板塊名稱，再列2-3個最直接相關的美股代號（加粗）。
 - 若某主題無文章，在該區塊寫（暫無相關新聞），板塊關注那行省略。
 - 所有內容一律使用繁體中文，股票代號保留英文。
